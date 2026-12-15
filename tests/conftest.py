@@ -16,23 +16,53 @@ rule quiet priority 1: when avg_wait < 2 then keep;
 
 @pytest.fixture
 def good_metrics():
+    """Return a fresh copy of the default valid nine-metric dictionary.
+
+    Requires: nothing.
+    Effects: none.
+    Returns: a new dict copying GOOD_METRICS so tests cannot share mutations.
+    Raises: nothing.
+    """
     return dict(GOOD_METRICS)
 
 
 @pytest.fixture(scope='session')
 def sample_rules():
+    """Compile and return the shared immutable sample TSL rules tuple.
+
+    Requires: tsl.compile_source is importable.
+    Effects: none (compiled once per pytest session).
+    Returns: the tuple of frozen Rule objects compiled from RULES_SOURCE.
+    Raises: TSLError if RULES_SOURCE fails to compile.
+    """
     from tsl import compile_source
     return compile_source(RULES_SOURCE)['rules']
 
 
 @pytest.fixture
 def store():
+    """Return a new, empty MetricsStore for one test.
+
+    Requires: runtime.metrics_store.MetricsStore is importable.
+    Effects: none.
+    Returns: a fresh MetricsStore instance isolated to the requesting test.
+    Raises: nothing.
+    """
     from runtime.metrics_store import MetricsStore
     return MetricsStore()
 
 
 @pytest.fixture
 def run_with_timeout():
+    """Provide a helper that executes a zero-arg callable with a hard time limit.
+
+    Requires: nothing.
+    Effects: none (the returned helper spawns a daemon thread when invoked).
+    Returns: a callable run(function, seconds=10) that returns function's result,
+        re-raises any exception it raised, or fails with AssertionError if it is
+        still running after seconds.
+    Raises: nothing.
+    """
     def run(function, seconds=10):
         outcome = {}
 

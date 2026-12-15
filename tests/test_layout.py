@@ -8,6 +8,15 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 
 
 def problems_in(source):
+    """Inspect Python test source text for layout and naming violations.
+
+    Requires: source is a valid Python source string.
+    Effects: none.
+    Returns: a list of human-readable problem strings flagging duplicate top-level
+        function names, functions starting with 'test' but not 'test_', and any
+        print() call; empty list if no problems are found.
+    Raises: SyntaxError if source cannot be parsed by ast.parse.
+    """
     tree = ast.parse(source)
     found = []
     names = Counter(n.name for n in tree.body if isinstance(n, ast.FunctionDef))

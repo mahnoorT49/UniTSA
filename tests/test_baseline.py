@@ -10,6 +10,13 @@ BASELINE = {'tsl/test_agent.py': 5, 'tsl/test_rules.py': 23, 'tsl/test_tsl.py': 
 
 
 def collected_per_file():
+    """Count how many pytest items are collected in each file under tsl/.
+
+    Requires: pytest is installed for sys.executable and ROOT contains tsl/.
+    Effects: runs a subprocess executing `python -m pytest tsl --collect-only -q`.
+    Returns: a collections.Counter mapping POSIX-style file paths to collected counts.
+    Raises: OSError if the subprocess cannot be started.
+    """
     result = subprocess.run([sys.executable, '-m', 'pytest', 'tsl', '--collect-only', '-q'],
                             capture_output=True, text=True, cwd=ROOT)
     counts = Counter()
