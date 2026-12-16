@@ -3,7 +3,7 @@ import dataclasses
 
 import pytest
 
-#from runtime.event_log import Event, EventLog
+from runtime.event_log import Event, EventLog
 from runtime.telemetry import METRIC_TYPES, TelemetryRecord
 from tsl import compile_source
 from tsl.evaluator import decide
@@ -90,3 +90,60 @@ def test_changing_the_callers_dict_afterwards_does_not_change_the_record():
     source['phase_time'] = 99
     assert r.metrics['phase_time'] == 10
 
+
+# ---- Event ----
+def event(**changes):
+    args = dict(step=1, junction_id='J1', winner='a', actions=['change'], source='rules')
+    args.update(changes)
+    return Event(**args)
+
+
+@pytest.mark.parametrize('actions', [
+    ['keep'], ['change'], ['defer'], ['extend 10'], ['change', 'alert "x"'], ['alert "x"', 'keep']])
+def test_valid_actions(actions):
+    assert event(actions=actions).actions == tuple(actions)
+
+
+@pytest.mark.parametrize('actions', [[], ['alert "x"'], ['keep', 'change'], ['fly'], [''], [5]])
+def test_actions_need_exactly_one_decision(actions):
+    with pytest.raises(ValueError):
+        event(actions=actions)
+
+
+def test_winner_may_be_none_but_not_empty():
+    event(winner=None)
+    with pytest.raises(ValueError):
+        event(winner='')
+
+
+def test_source_must_be_known():
+    with pytest.raises(ValueError, match='source'):
+        event(source='guess')
+
+
+def test_event_turns_a_list_of_actions_into_a_tuple_and_does_not_share_it():
+    actions = ['change']
+    e = event(actions=actions)
+    actions.append('keep')
+    assert e.actions == ('change',)
+
+
+def test_event_is_frozen():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        event().winner = 'b'
+
+
+# ---- EventLog ----
+def test_snapshot_is_a_tuple_in_order_and_not_a_live_view():
+    log = EventLog()
+    first, second = event(step=1), event(step=2)
+    log.append(first)
+    snap = log.snapshot()
+    log.append(second)
+    assert isinstance(snap, tuple) and snap == (first,)
+    assert log.snapshot() == (first, second) and len(log) == 2
+
+
+def test_log_rejects_things_that_are_not_events():
+    with pytest.raises(TypeError):
+        EventLog().append({'step': 1})
