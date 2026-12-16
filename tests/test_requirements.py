@@ -44,5 +44,5 @@ def test_installed_runtime_is_the_pinned_version():
     assert version('antlr4-python3-runtime') == pinned('antlr4-python3-runtime')
 
 
-def test_generated_parser_has_the_same_major_and_minor_version_as_the_pin():
-    assert generated_version().split('.')[:2] == pinned('antlr4-python3-runtime').split('.')[:2]
+def test_generated_parser_matches_the_pinned_version():
+    assert generated_version() == pinned('antlr4-python3-runtime')
