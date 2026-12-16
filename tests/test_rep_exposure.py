@@ -21,10 +21,24 @@ REAL_ROW = [0.5, 1, 0, 0, 0.4, 1, 0]
 
 
 def junction_rows():
+    """Build a fresh 12x7 observation matrix with one real row and eleven zero rows.
+
+    Requires: nothing.
+    Effects: none.
+    Returns: a new list of 12 lists of 7 numbers copying REAL_ROW for row 0.
+    Raises: nothing.
+    """
     return [list(REAL_ROW)] + [[0] * 7 for _ in range(11)]
 
 
 def event(**changes):
+    """Construct a valid Event with sensible defaults overridden by changes.
+
+    Requires: changes are valid keyword arguments accepted by Event.
+    Effects: none.
+    Returns: a frozen Event instance.
+    Raises: TypeError or ValueError if Event rejects the overridden fields.
+    """
     args = dict(step=1, junction_id='J1', winner='a', actions=['change'], source='rules')
     args.update(changes)
     return Event(**args)
