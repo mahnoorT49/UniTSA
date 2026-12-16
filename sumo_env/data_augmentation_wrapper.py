@@ -115,7 +115,7 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
         """
         if np.random.rand()>0.5:
             self.logger.debug(f'Add noise in traffic flow.')
-            _noise = 0.9+0.2*np.random.rand(8)
+            _noise = 0.9+0.2*np.random.rand(self._phase_num)
             observation[:,:,0] = observation[:,:,0]*_noise
         return observation
 
