@@ -70,6 +70,11 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
                    [[6, 6, 6],
                     [8, 8, 8],
                     [7, 7, 7]]])
+
+        Requires: observation is a 3D numpy array with shape (T, 12, 7).
+        Effects: none (advanced indexing returns a fresh copy without mutating observation).
+        Returns: new numpy array with each time slice's 12 movements permuted by self._idx.
+        Raises: IndexError if observation lacks 12 rows along axis 1.
         """
         self.logger.debug(f'Shuffle, {self.is_shuffle}, --> {self._idx}')
         
@@ -81,6 +86,11 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
         """对 observation 每行第 5 个元素 (index=4) 进行修改，也就是修改车道数
         车道数可以有 1,2,3,4,5 --> 0.2,0.4,0.6,0.8,1.0
         这里车道数是做了归一化, 例如 1 -> 0.2
+
+        Requires: observation is a mutable (T, 12, 7) numpy array; self._new_lane_num has shape (12,).
+        Effects: mutates column 4 of observation in place (zero-lane padding rows stay 0).
+        Returns: observation with updated lane-count column.
+        Raises: AttributeError if self._new_lane_num has not been initialized.
         """
         _raw_lane_num = observation[0,:,4] # 原始车道数
 
@@ -101,6 +111,11 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
     
     def _flow_scale(self, observation):
         """将 obs 的 flow 同时变大或是变小，乘上同一个数字, 希望 agent 关注相对数量, 而不是绝对数量
+
+        Requires: observation is a mutable (T, 12, 7) float numpy array.
+        Effects: mutates occupancy column (:, :, 0) of observation in place by a uniform factor in [0.8, 1.2).
+        Returns: observation with scaled occupancy values.
+        Raises: IndexError if observation is not 3D.
         """
         # Generate a random scaling factor
         _ratio = 0.8+0.4*np.random.rand() # noise range is 0.8-1.2
@@ -112,6 +127,12 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
 
     def _noise(self, observation):
         """对 obs 每行的前三个元素乘上一个随机数
+
+        Requires: observation is a mutable (T, 12, 7) float numpy array; self._phase_num == 12.
+        Effects: with probability 0.5, mutates occupancy column (:, :, 0) in place by per-movement
+                 random factors in [0.9, 1.1).
+        Returns: observation with the same shape (T, 12, 7).
+        Raises: ValueError if observation's movement axis size differs from self._phase_num.
         """
         if np.random.rand()>0.5:
             self.logger.debug(f'Add noise in traffic flow.')
@@ -121,6 +142,11 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
 
     def _mask(self, observation):
         """对 obs 中某一片 movement info 遮住
+
+        Requires: observation is a mutable (T, 12, 7) numpy array with T >= 1.
+        Effects: with probability 0.5, zeroes out column 5 (is_now_phase) in one randomly chosen time slice.
+        Returns: observation with the same shape (T, 12, 7).
+        Raises: ValueError if observation has 0 time slices.
         """
         if np.random.rand()>0.5:
             self.logger.debug(f'Add mask in movement info.')
@@ -130,6 +156,11 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
         return observation
 
     def observation(self, observation):
+        """Requires: observation is a (T, 12, 7) numpy array (with T >= 1 if is_mask is True).
+        Effects: may mutate observation in place via slice view when in-place augmentations run.
+        Returns: observation with enabled augmentations (shuffle, change_lane, flow_scale, noise, mask) applied in order.
+        Raises: AttributeError if is_change_lane is True and reset() has not initialized _new_lane_num.
+        """
         obs_wrapper = observation[:]
         if self.is_shuffle:
             obs_wrapper = self._shuffle(obs_wrapper)
@@ -145,26 +176,25 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
 
 
     def step(self, action):
-        """Steps through the environment, appending the observation to the frame buffer.
+        """Steps through the environment and augments the resulting observation.
 
-        Args:
-            action: The action to step through the environment with
-
-        Returns:
-            Stacked observations, reward, done, and information from the environment
+        Requires: action is valid for the wrapped environment (and reset() was called if is_change_lane is True).
+        Effects: steps self.env with action.
+        Returns: (augmented_observation, reward, truncated, done, info).
+        Raises: Exception if the wrapped environment step fails.
         """
         observation, reward, truncated, done, info = self.env.step(action)
         return self.observation(observation), reward, truncated, done, info
 
 
     def reset(self, **kwargs):
-        """Reset the environment with kwargs.
+        """Reset the environment with kwargs and sample episode-level augmentation parameters.
 
-        Args:
-            **kwargs: The kwargs for the environment reset
-
-        Returns:
-            The stacked observations
+        Requires: kwargs are accepted by self.env.reset.
+        Effects: resets self.env; shuffles self._idx in place if is_shuffle is True;
+                 samples self._new_lane_num if is_change_lane is True.
+        Returns: (augmented_observation, info_dict) where info_dict is {}.
+        Raises: Exception if the wrapped environment reset fails.
         """
         obs, _ = self.env.reset(**kwargs)
 
