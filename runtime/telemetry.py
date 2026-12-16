@@ -41,12 +41,23 @@ class TelemetryRecord:
     """What one junction looked like at one step. Nothing in it can change after creation.
 
     metrics is a read-only view over a private copy of the nine metric values.
+
+    Requires: step is a non-bool int >= 0; junction_id is a non-empty str;
+              metrics is a mapping with exactly the keys in METRIC_TYPES and valid finite/bool values.
+    Effects: none (defensively copies metrics into a MappingProxyType).
+    Returns: an immutable TelemetryRecord instance.
+    Raises: ValueError if any field or metric fails validation.
     """
     step: int
     junction_id: str
     metrics: object
 
     def __post_init__(self):
+        """Requires: self.step, self.junction_id, and self.metrics were set on construction.
+        Effects: validates all invariants and replaces self.metrics with MappingProxyType(dict(self.metrics)).
+        Returns: None.
+        Raises: ValueError if _problem(self.step, self.junction_id, self.metrics) reports an invalid field.
+        """
         problem = _problem(self.step, self.junction_id, self.metrics)
         if problem:
             raise ValueError(problem)
