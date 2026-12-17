@@ -120,9 +120,7 @@ class base_wrapper(gym.Wrapper):
         total_reward = sum(total_rewards)/len(total_rewards) # 计算每个时刻的平均奖励
         infos['avg_waiting_time'] = np.mean(self.info_avg_waiting_time) # 在 info 里面记录一下平均等待时间, 方便后期比较
         self.reward_normalizer[self.key].update(total_reward) # 需要为每一个 env 维护一个归一化参数
-        final_reward = self.reward_normalizer[self.key].normalize(total_reward)
-        final_reward = total_reward
-        return total_obs, final_reward, truncated, dones, infos
+        return total_obs, total_reward, truncated, dones, infos
     
 
     def _process_obs(self, tls_state):
