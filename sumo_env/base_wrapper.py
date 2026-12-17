@@ -48,8 +48,14 @@ class base_wrapper(gym.Wrapper):
         """
         Reset the environment and return the initial observation.
 
-        :param seed: An optional random seed to control randomness.
-        :return: Initial observation after resetting the environment.
+        Requires: self.env_dict is a non-empty mapping of scenario IDs to config dicts with
+                  'tls_id', 'sumocfg', 'nets', and 'routes'; SUMO files exist under self.root_folder.
+        Effects: selects a scenario/net/route, updates wrapped env paths, initializes
+                 self.reward_normalizer[self.key] if absent, resets wrapped env, and updates
+                 self.env_id, self.net_file, self.tls_id, self.movement_ids, self.num_lanes.
+        Returns: (initial_obs, info_dict) where initial_obs is a float32 array of shape (5, 12, 7)
+                 and info_dict is an empty dict.
+        Raises: KeyError if env_dict entries lack required keys; Exception if wrapped env reset fails.
         """
         # Randomly choose an environment configuration
         self.env_id = np.random.choice(list(self.env_dict.keys()))
@@ -88,8 +94,13 @@ class base_wrapper(gym.Wrapper):
         """
         Execute an action in the environment and return the result.
 
-        :param action: The action to perform.
-        :return: A tuple containing the new observation, reward, and done flags.
+        Requires: reset() has been called; action is 0 (change) or 1 (keep).
+        Effects: steps the wrapped environment until can_perform_action is True, updates
+                 self.info_avg_waiting_time and self.reward_normalizer[self.key] statistics,
+                 and sets infos['avg_waiting_time'].
+        Returns: (total_obs, total_reward, truncated, dones, infos) where total_obs has shape
+                 (<=5, 12, 7) float32 and total_reward is the raw mean step reward.
+        Raises: KeyError or ValueError if wrapped env state is missing expected keys.
         """
         # Execute the action until it can be performed
         can_perform_action = False
@@ -125,11 +136,14 @@ class base_wrapper(gym.Wrapper):
 
     def _process_obs(self, tls_state):
         """
-        Process the traffic light state into a structured numpy array.
+        Process the traffic light state into a structured 12x7 movement matrix.
 
-        :param tls_state: The raw state of the traffic light.
-        :return: Processed observation as a numpy array.
-            [occupancy, is_straight, is_left, is_right, lane_numbers, is_now_phase, is_next_phase]
+        Requires: self.movement_ids is set (at most 12 movements); tls_state contains
+                  'last_step_occupancy', 'movement_directions', 'movement_lane_numbers',
+                  'this_phase', and 'next_phase'.
+        Effects: sets self.num_open_lanes_during_green.
+        Returns: list of 12 lists of 7 numbers (zero-padded for junctions with fewer than 12 movements).
+        Raises: KeyError or IndexError if tls_state is missing movement entries.
         """
         self.num_open_lanes_during_green = 0 # 计算绿灯阶段有多少 lane 可以通行
 
@@ -154,10 +168,12 @@ class base_wrapper(gym.Wrapper):
     
     def _process_reward(self, vehicle_state):
         """
-        Calculate the average waiting time for vehicles at the intersection.
+        Calculate the negative average waiting time for vehicles at the intersection.
 
-        :param vehicle_state: The state of vehicles in the environment.
-        :return: The negative average waiting time as the reward.
+        Requires: vehicle_state is a mapping of vehicle IDs to dicts with 'waiting_time'.
+        Effects: appends the mean waiting time (0 if no vehicles) to self.info_avg_waiting_time.
+        Returns: negative mean waiting time as a float (0 if vehicle_state is empty).
+        Raises: KeyError if a vehicle dict lacks 'waiting_time'.
         """
         waiting_times = [veh['waiting_time'] for veh in vehicle_state.values()] # 这里需要优化所有车的等待时间, 而不是停止车辆的等待时间
         self.info_avg_waiting_time.append(np.mean(waiting_times) if waiting_times else 0)
@@ -166,12 +182,13 @@ class base_wrapper(gym.Wrapper):
 
     def _process_normalized_reward(self, vehicle_state, max_waiting_time=60):
         """
-        Calculate a normalized reward based on vehicle waiting times, number of phases, and number of lanes.
-        Clip the waiting time to a maximum value.
+        Calculate a clipped inverse-waiting-time reward for one simulation tick.
 
-        :param vehicle_state: The state of vehicles in the environment.
-        :param max_waiting_time: The maximum allowed waiting time for a vehicle.
-        :return: The normalized reward.
+        Requires: vehicle_state maps vehicle IDs to dicts with numeric 'waiting_time';
+                  max_waiting_time > 0.
+        Effects: appends the clipped mean waiting time to self.info_avg_waiting_time.
+        Returns: 1 / clipped_mean_wait if clipped_mean_wait > 0, else 1.
+        Raises: KeyError if a vehicle dict lacks 'waiting_time'.
         """
         # Clip waiting times to the maximum value and filter out vehicles with zero waiting time
         waiting_times = [min(veh['waiting_time'], max_waiting_time) for veh in vehicle_state.values()]
@@ -196,10 +213,13 @@ class base_wrapper(gym.Wrapper):
     
     def _direction_to_flags(self, direction):
         """
-        Convert a direction string to a list of flags indicating the direction.
+        Convert a direction code to [is_straight, is_left, is_right] flags.
 
-        :param direction: A string representing the direction (e.g., 's' for straight).
-        :return: A list of flags for straight, left, and right.
+        Requires: direction is a str (typically 's', 'l', 'r', or 't').
+        Effects: none.
+        Returns: 3-element list of 0/1 ints with at most one 1 ('s' -> [1,0,0], 'l' -> [0,1,0],
+                 'r' -> [0,0,1], anything else -> [0,0,0]).
+        Raises: nothing.
         """
         return [
             1 if direction == 's' else 0,
