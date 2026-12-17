@@ -39,6 +39,13 @@ ALL_SCENARIO_STATEMENTS = '''scenario s extends base {
 
 
 def counts(program):
+    """Summarize the top-level item counts of a parsed Program.
+
+    Requires: program exposes .blocks, .datasets, and .rules sequences.
+    Effects: none.
+    Returns: a 3-tuple (len(blocks), len(datasets), len(rules)).
+    Raises: nothing.
+    """
     return len(program.blocks), len(program.datasets), len(program.rules)
 
 

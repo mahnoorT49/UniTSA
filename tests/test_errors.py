@@ -9,10 +9,25 @@ PARSERS = ['hand', 'antlr']
 
 
 def error_lines(error):
+    """Extract the line number of each error in a TSLError or TSLErrors instance.
+
+    Requires: error is a TSLError (or TSLErrors with an .errors list).
+    Effects: none.
+    Returns: a list of line numbers (int or None) in error order.
+    Raises: nothing.
+    """
     return [e.line for e in getattr(error, 'errors', [error])]
 
 
 def first_message(source, parser):
+    """Compile invalid TSL source and return the text of its first reported error.
+
+    Requires: source is a str that causes compile_source(..., parser=parser) to fail;
+        parser is 'hand' or 'antlr'.
+    Effects: none.
+    Returns: str representation of the first TSLError reported.
+    Raises: AssertionError (via pytest.raises) if source compiles without error.
+    """
     with pytest.raises(TSLError) as caught:
         compile_source(source, parser=parser)
     return str(getattr(caught.value, 'errors', [caught.value])[0])
@@ -125,6 +140,13 @@ TOKENS = ['rule', 'when', 'then', 'priority', 'scenario', 'training', 'dataset',
 
 
 def random_source(rng):
+    """Generate a random sequence of 0 to 30 TSL tokens joined by spaces.
+
+    Requires: rng is a random.Random-compatible generator.
+    Effects: advances rng's internal state.
+    Returns: a str made of randomly chosen entries from TOKENS.
+    Raises: nothing.
+    """
     return ' '.join(rng.choice(TOKENS) for _ in range(rng.randint(0, 30)))
 
 
