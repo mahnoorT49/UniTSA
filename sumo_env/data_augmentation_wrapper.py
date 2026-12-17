@@ -130,7 +130,7 @@ class data_augmentation_wrapper(gym.ObservationWrapper):
         return observation
 
     def observation(self, observation):
-        obs_wrapper = observation[:]
+        obs_wrapper = observation.copy()
         if self.is_shuffle:
             obs_wrapper = self._shuffle(obs_wrapper)
         if self.is_change_lane:
