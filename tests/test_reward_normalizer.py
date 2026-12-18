@@ -82,3 +82,5 @@ def test_survives_pickle():
     normalizer = fed(1.0, 2.0, 4.0)
     assert pickle.loads(pickle.dumps(normalizer)).snapshot() == normalizer.snapshot()
 
+def test_unused_fixed_range_normalizer_is_gone_from_reward_utils():
+    assert not hasattr(reward_utils, 'FixedRangeNormalizer')

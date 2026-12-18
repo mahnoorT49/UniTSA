@@ -10,42 +10,6 @@ from collections import namedtuple
 
 NormalizerStats = namedtuple('NormalizerStats', 'n mean var')
 
-class FixedRangeNormalizer:
-    def __init__(self):
-        self.env_extremes = {
-            "train_four_3__2phases.net.xml": {'min': 0.09, 'max': 1},
-            "train_four_3__4phases.net.xml": {'min': 0.043, 'max': 1},
-            "train_four_3__4phases_s.net.xml": {'min': 0.043, 'max': 1},
-            "train_four_345__4phases.net.xml": {'min': 0.043, 'max': 1},
-            "train_four_345__4phases_s.net.xml": {'min': 0.042, 'max': 1},
-            "train_four_345__6phases.net.xml": {'min': 0.037, 'max': 1},
-            "train_three_3__3phases.net.xml": {'min': 0.05, 'max': 1},
-            "train_three_3__3phases_s.net.xml": {'min': 0.05, 'max': 1},
-        }  # Dictionary to store min and max rewards for each environment
-
-    def update(self, key, reward) -> None:
-        # If the environment is new, initialize its min and max with the first reward
-        if key not in self.env_extremes:
-            self.env_extremes[key] = {'min': reward, 'max': reward}
-        else:
-            # Update the min and max values for the environment if the new reward is outside the current range
-            self.env_extremes[key]['min'] = min(self.env_extremes[key]['min'], reward)
-            self.env_extremes[key]['max'] = max(self.env_extremes[key]['max'], reward)
-
-    def normalize(self, key, reward):
-        # Retrieve the min and max rewards for the environment
-        min_reward = self.env_extremes[key]['min']
-        max_reward = self.env_extremes[key]['max']
-        
-        # Avoid division by zero if min and max are the same
-        if min_reward == max_reward:
-            return 0
-        
-        # Normalize the reward to the range around [0, 1]
-        normalized_reward = (reward - min_reward) / (max_reward - min_reward)
-        return normalized_reward
-
-
 class RewardNormalizer:
     """Running mean and variance of the rewards seen so far (Welford's method).
 

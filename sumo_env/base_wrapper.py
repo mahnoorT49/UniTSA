@@ -11,7 +11,7 @@ import gymnasium as gym
 from typing import Dict
 from loguru import logger
 
-from .reward_utils import FixedRangeNormalizer, RewardNormalizer
+from .reward_utils import RewardNormalizer
 
 class base_wrapper(gym.Wrapper):
     """
