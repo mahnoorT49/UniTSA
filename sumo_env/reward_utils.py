@@ -19,6 +19,11 @@ class RewardNormalizer:
     """
 
     def __init__(self) -> None:
+        """Requires: nothing.
+        Effects: initializes an empty RewardNormalizer with n=0, mean=0.0, _mean_diff=0.0, and checks rep.
+        Returns: a new RewardNormalizer instance.
+        Raises: AssertionError if initial representation invariant fails.
+        """
         self._n = 0
         self._mean = 0.0
         self._mean_diff = 0.0
@@ -33,21 +38,49 @@ class RewardNormalizer:
 
     @property
     def n(self):
+        """Requires: nothing.
+        Effects: none.
+        Returns: int count of finite rewards passed to update() so far.
+        Raises: nothing.
+        """
         return self._n
 
     @property
     def mean(self):
+        """Requires: nothing.
+        Effects: none.
+        Returns: float running mean of seen rewards (0.0 when n == 0).
+        Raises: nothing.
+        """
         return self._mean
 
     @property
     def var(self):
+        """Requires: nothing.
+        Effects: none.
+        Returns: float population variance (_mean_diff / n for n > 1, else 0.0).
+        Raises: nothing.
+        """
         return self._mean_diff / self._n if self._n > 1 else 0.0
 
     def snapshot(self):
+        """Requires: nothing.
+        Effects: checks rep before and after reading stats.
+        Returns: a NormalizerStats(n, mean, var) copy; later updates do not change it.
+        Raises: AssertionError if the representation invariant is broken.
+        """
         assert self._check_rep()
-        return NormalizerStats(self._n, self._mean, self.var)
+        stats = NormalizerStats(self._n, self._mean, self.var)
+        assert self._check_rep()
+        return stats
 
     def update(self, reward) -> None:
+        """Requires: reward is a finite number.
+        Effects: checks rep; increments n by 1 and updates running mean and sum of squared differences;
+                 checks rep. A non-finite reward raises ValueError and leaves state unchanged.
+        Returns: None.
+        Raises: ValueError if reward is not finite; AssertionError if the rep invariant is broken.
+        """
         assert self._check_rep()
         if not math.isfinite(reward):
             raise ValueError(f'reward must be a finite number, got {reward!r}')
@@ -58,8 +91,16 @@ class RewardNormalizer:
         assert self._check_rep()
 
     def normalize(self, reward):
+        """Requires: reward is a number.
+        Effects: checks rep before and after computing the normalized reward; leaves state unchanged.
+        Returns: reward unchanged while fewer than 2 rewards have been seen;
+                 otherwise (reward - mean) / (std + 1e-8).
+        Raises: AssertionError if the representation invariant is broken.
+        """
         assert self._check_rep()
         if self._n < 2:
-            return reward
-        std = self.var ** 0.5
-        return (reward - self._mean) / (std + 1e-8)
+            result = reward
+        else:
+            result = (reward - self._mean) / (self.var ** 0.5 + 1e-8)
+        assert self._check_rep()
+        return result
