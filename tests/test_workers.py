@@ -12,6 +12,14 @@ JUNCTIONS = [f'J{i}' for i in range(1, 9)]
 
 
 def sequential_counters(rules, junctions, count, seed=0, **options):
+    """Run workers sequentially in the current thread and return final counters.
+
+    Requires: rules, junctions, count, seed, and options satisfy simulated_stream
+        and IntersectionWorker.__init__.
+    Effects: creates a temporary MetricsStore and processes all junctions in order.
+    Returns: a dict copy of the resulting MetricsStore snapshot counters.
+    Raises: AssertionError if any worker records an error.
+    """
     store = MetricsStore()
     for junction in junctions:
         worker = IntersectionWorker(junction, simulated_stream(junction, count, seed), rules, store, **options)
