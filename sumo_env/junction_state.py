@@ -43,6 +43,11 @@ class JunctionState:
     """
 
     def __init__(self, rows):
+        """Requires: rows is a 12x7 sequence of numbers satisfying invariants RI1 through RI7.
+        Effects: defensively converts rows to a nested tuple of floats and validates _check_rep.
+        Returns: an immutable JunctionState instance.
+        Raises: ValueError if any invariant RI1..RI7 is violated.
+        """
         rows = tuple(tuple(float(v) for v in row) for row in rows)
         problem = _problem(rows)
         if problem:
@@ -55,6 +60,11 @@ class JunctionState:
 
     @classmethod
     def from_obs(cls, obs):
+        """Requires: obs is array-like with numeric entries and shape (ROWS, COLUMNS) == (12, 7).
+        Effects: converts obs into a new float array and constructs a JunctionState.
+        Returns: a new immutable JunctionState instance.
+        Raises: ValueError if obs cannot be converted to shape (12, 7) or violates RI1..RI7.
+        """
         array = np.asarray(obs, dtype=float)
         if array.shape != (ROWS, COLUMNS):
             raise ValueError(f'need shape ({ROWS}, {COLUMNS}), got {array.shape}')
@@ -66,28 +76,55 @@ class JunctionState:
         return True
 
     def rows(self):
+        """Requires: nothing.
+        Effects: verifies rep invariant before and after access.
+        Returns: the immutable 12x7 tuple of tuples backing this state.
+        Raises: AssertionError if the representation invariant is broken.
+        """
         assert self._check_rep()
-        return self._rows
+        result = self._rows
+        assert self._check_rep()
+        return result
 
     def n_real(self):
+        """Requires: nothing.
+        Effects: verifies rep invariant before and after counting.
+        Returns: int count of non-padding movement rows (rows with LANES > 0).
+        Raises: AssertionError if the representation invariant is broken.
+        """
         assert self._check_rep()
         count = sum(1 for row in self._rows if row[LANES] > 0)
         assert self._check_rep()
         return count
 
     def green_movements(self):
+        """Requires: nothing.
+        Effects: verifies rep invariant before and after scanning.
+        Returns: tuple of row indices (0..11) currently in the active green phase (NOW_PHASE == 1).
+        Raises: AssertionError if the representation invariant is broken.
+        """
         assert self._check_rep()
         indexes = tuple(i for i, row in enumerate(self._rows) if row[NOW_PHASE] == 1)
         assert self._check_rep()
         return indexes
 
     def as_array(self):
+        """Requires: nothing.
+        Effects: allocates a fresh numpy float32 array copy; verifies rep invariant before and after.
+        Returns: a new (12, 7) np.float32 array equal to this state's rows.
+        Raises: AssertionError if the representation invariant is broken.
+        """
         assert self._check_rep()
         array = np.array(self._rows, dtype=np.float32)
         assert self._check_rep()
         return array
 
     def with_row(self, index, row):
+        """Requires: index is an int in [0, 11]; row is a 7-element sequence keeping RI1..RI7 valid.
+        Effects: verifies rep invariant on self before and after; leaves self unchanged.
+        Returns: a new JunctionState with row index replaced by row.
+        Raises: IndexError if index is outside [0, 11]; ValueError if the resulting state violates RI1..RI7.
+        """
         assert self._check_rep()
         if not 0 <= index < ROWS:
             raise IndexError(f'row index must be 0 to {ROWS - 1}, got {index}')
@@ -97,7 +134,17 @@ class JunctionState:
         return result
 
     def __eq__(self, other):
+        """Requires: other is any Python object.
+        Effects: none.
+        Returns: True iff other is a JunctionState with identical rows.
+        Raises: nothing.
+        """
         return isinstance(other, JunctionState) and self._rows == other._rows
 
     def __hash__(self):
+        """Requires: nothing.
+        Effects: none.
+        Returns: hash value consistent with __eq__.
+        Raises: nothing.
+        """
         return hash(self._rows)
