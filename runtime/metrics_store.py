@@ -20,6 +20,13 @@ COUNTERS = ('records', 'decisions', *DECISIONS, 'alerts', *SOURCE_COUNTERS.value
 
 @dataclass(frozen=True)
 class Snapshot:
+    """Immutable point-in-time view of MetricsStore counters and logged events.
+
+    Requires: counters is a read-only mapping of COUNTERS -> int >= 0; events is a tuple of Event.
+    Effects: none.
+    Returns: an immutable Snapshot instance.
+    Raises: nothing.
+    """
     counters: object        # read-only mapping of counter name -> int
     events: tuple           # every Event so far, oldest first
 
@@ -35,6 +42,11 @@ class MetricsStore:
     """
 
     def __init__(self):
+        """Requires: nothing.
+        Effects: initializes zeroed counters, an empty EventLog, and a single threading.Lock.
+        Returns: a MetricsStore instance satisfying its representation invariant.
+        Raises: AssertionError if initial representation check fails.
+        """
         self._lock = threading.Lock()
         self._counters = {name: 0 for name in COUNTERS}
         self._log = EventLog()
@@ -51,12 +63,23 @@ class MetricsStore:
         return True
 
     def record_telemetry(self):
+        """Requires: nothing (thread-safe).
+        Effects: acquires self._lock, checks rep, increments the 'records' counter by 1, checks rep.
+        Returns: None.
+        Raises: AssertionError if the representation invariant is broken.
+        """
         with self._lock:
             assert self._check_rep()
             self._counters['records'] += 1
             assert self._check_rep()
 
     def record_decision(self, event):
+        """Requires: event is an Event instance (thread-safe).
+        Effects: acquires self._lock, checks rep, appends event to self._log, updates decision,
+                 source, action-kind, and alert counters atomically, and checks rep.
+        Returns: None.
+        Raises: TypeError if event is not an Event; AssertionError if the rep invariant is broken.
+        """
         if not isinstance(event, Event):
             raise TypeError('record_decision needs an Event')
         with self._lock:
@@ -73,6 +96,11 @@ class MetricsStore:
             assert self._check_rep()
 
     def snapshot(self):
+        """Requires: nothing (thread-safe).
+        Effects: acquires self._lock, checks rep before and after copying counters and events.
+        Returns: a Snapshot holding a MappingProxyType copy of counters and a tuple of events.
+        Raises: AssertionError if the representation invariant is broken.
+        """
         with self._lock:
             assert self._check_rep()
             result = Snapshot(MappingProxyType(dict(self._counters)), self._log.snapshot())
