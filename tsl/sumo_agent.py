@@ -24,6 +24,7 @@ MODEL = os.path.join(ROOT, 'save_models', 'last_rl_model.zip')
 # TSHub next_or_not: 1 keeps the phase, 0 changes it
 KEEP, CHANGE = 1, 0
 YELLOW = 3
+MODES = (('fixed', 'Fixed'), ('ai', 'AI'), ('rules', 'Rules'), ('both', 'AI + rules'))
 
 
 def choose(mode, rules, values, ask_model):
@@ -126,6 +127,25 @@ def run(mode, name, scenario, net, route, rules, model):
     return float(np.mean(waits)), who, fired
 
 
+def _format_table(title, first_col, second_col, row_items, include_best):
+    """Render one aligned metric table using MODES."""
+    net_w = max(len(first_col), *(len(str(name)) for name, _, _ in row_items)) + 2
+    widths = [max(len(label), 6) + 2 for _, label in MODES]
+    header = f"{first_col:<{net_w}}{second_col:>6}" + ''.join(
+        f"{label:>{w}}" for (_, label), w in zip(MODES, widths)) + f"{'AI share':>10}"
+    if include_best:
+        header += '  Best'
+    lines = [title, header]
+    for name, count_or_route, metrics in row_items:
+        vals = ''.join(f"{metrics[k]:>{w}.2f}" for (k, _), w in zip(MODES, widths))
+        line = f"{name:<{net_w}}{count_or_route:>6}{vals}{metrics['share']:>9.0%}"
+        if include_best:
+            best = min(MODES, key=lambda item: metrics[item[0]])[1]
+            line += f"  {best}"
+        lines.append(line)
+    return lines
+
+
 def format_report(rows, fired, all_rules):
     """Build the readable report text. rows: list of dicts, fired: {mode: Counter}.
 
@@ -135,39 +155,24 @@ def format_report(rows, fired, all_rules):
     Returns: formatted multi-line comparison report string.
     Raises: KeyError or ZeroDivisionError if rows is empty or missing required keys.
     """
-    out = ['TSL RESULTS: fixed time vs AI vs rules vs AI + rules', '=' * 40,
-           'Number = average waiting time in seconds per vehicle. LOWER IS BETTER.',
-           '  Fixed time = the light changes at every decision (the eval_baseline.py baseline)',
-           '  AI only    = the saved UniTSA model decides every time',
-           '  Rules only = the TSL rules decide; a "defer" has no AI to ask, so the light is held',
-           '  AI + rules = the rules decide first; on "defer" the AI decides',
-           '  AI share   = % of decisions the AI made in the AI + rules run', '',
-           'PER ROUTE', '-' * 9,
-           f"{'Network':<10}{'Route':>6}{'Fixed':>10}{'AI only':>10}{'Rules only':>12}{'AI + rules':>12}{'AI share':>10}{'Best':>14}"]
-    for r in rows:
-        best = min(('Fixed', r['fixed']), ('AI only', r['ai']), ('Rules only', r['rules']),
-                   ('AI + rules', r['both']), key=lambda t: t[1])[0]
-        out.append(f"{r['network']:<10}{r['route']:>6}{r['fixed']:>10.2f}{r['ai']:>10.2f}{r['rules']:>12.2f}"
-                   f"{r['both']:>12.2f}{r['share']:>9.0%}{best:>15}")
-    out += ['', 'AVERAGE PER NETWORK', '-' * 19,
-            f"{'Network':<10}{'Routes':>6}{'Fixed':>10}{'AI only':>10}{'Rules only':>12}{'AI + rules':>12}{'AI share':>10}"]
+    route_items = [(r['network'], r['route'], r) for r in rows]
+    net_items = []
     for network in dict.fromkeys(r['network'] for r in rows):
         group = [r for r in rows if r['network'] == network]
-        mean = lambda key: sum(r[key] for r in group) / len(group)
-        out.append(f"{network:<10}{len(group):>6}{mean('fixed'):>10.2f}{mean('ai'):>10.2f}{mean('rules'):>12.2f}"
-                   f"{mean('both'):>12.2f}{mean('share'):>9.0%}")
-    lower = sum(r['both'] < r['ai'] for r in rows)
-    same = sum(r['both'] == r['ai'] for r in rows)
-    out += ['', f"AI + rules vs AI only: lower on {lower} of {len(rows)} routes, "
-                f"equal on {same}, higher on {len(rows) - lower - same}.",
-            'Differences under about 0.1 s are within run-to-run variation.', '',
-            'WHICH RULES DECIDED (total decisions over all routes)', '-' * 53,
-            f"{'Rule':<18}{'Rules only':>12}{'AI + rules':>12}"]
+        avg = {k: sum(r[k] for r in group) / len(group) for k, _ in MODES}
+        avg['share'] = sum(r['share'] for r in group) / len(group)
+        net_items.append((network, len(group), avg))
+
+    rule_w = max(len('Rule'), *(len(str(rule)) for rule in all_rules)) + 2
+    out = ['Mean waiting time (s/vehicle)', '']
+    out += _format_table('PER ROUTE', 'Network', 'Route', route_items, include_best=True)
+    out.append('')
+    out += _format_table('AVERAGE PER NETWORK', 'Network', 'Routes', net_items, include_best=False)
+    out += ['', 'RULE COUNTS', f"{'Rule':<{rule_w}}{'Rules':>8}{'AI + rules':>12}"]
     for rule in all_rules:
         a, b = fired['rules'].get(rule, 0), fired['both'].get(rule, 0)
-        out.append(f"{rule:<18}{a:>12}{b:>12}" + ('   <- never won' if a == b == 0 else ''))
-    out += ['', 'Note: low waiting time can come from switching phases very often, which is how the',
-            'saved model behaves, so a low number is not by itself proof of better real-world control.']
+        suffix = '  <- never won' if a == b == 0 else ''
+        out.append(f"{rule:<{rule_w}}{a:>8}{b:>12}{suffix}")
     return '\n'.join(out)
 
 
@@ -198,12 +203,12 @@ def main(argv):
         for net in scenario['nets']:
             for route in routes:
                 results = {mode: run(mode, name, scenario, net, route, rules, model)
-                           for mode in ('fixed', 'ai', 'rules', 'both')}
+                           for mode, _ in MODES}
                 for mode in fired:
                     fired[mode].update(results[mode][2])
                 who = results['both'][1]
-                rows.append(dict(network=name.replace('test_', '').replace('_34', ''),
-                                 route=route.split('.')[0],
+                rows.append(dict(network=name,
+                                 route=route.split('.', 1)[0],
                                  fixed=results['fixed'][0], ai=results['ai'][0], rules=results['rules'][0],
                                  both=results['both'][0], share=who['model'] / sum(who.values())))
                 print(f"  done {name}/{net} route {route}", file=sys.stderr, flush=True)
