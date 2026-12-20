@@ -97,4 +97,4 @@ for config_name, config_data in SUMO_CONFIG.items():
             total_reward, total_waiting_time = run_simulation(env_config, config_name)
             
             # Output the result
-            print(f'{key} 的总等待时间为 {total_waiting_time:.2f} || Total Reward: {total_reward:.2f}.')
+            print(f'{key} total waiting time: {total_waiting_time:.2f} || Total Reward: {total_reward:.2f}.')
