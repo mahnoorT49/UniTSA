@@ -1,4 +1,4 @@
-"""RewardNormalizer: partitions, invariants, rep exposure (Person 2)."""
+"""RewardNormalizer: partitions, invariants, rep exposure"""
 import math
 import pickle
 import statistics
