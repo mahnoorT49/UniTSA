@@ -20,6 +20,7 @@ STEP = 5             # a decision every 5 seconds
 YELLOW = 3           # seconds of yellow when the phase changes
 FIXED_GREEN = 30     # baseline: change every 30 seconds
 VEHICLE_SPACE = 7.5  # metres one queued vehicle takes
+SIM_SEED = '42'
 NS_EDGES = ('-E2', '-E3')
 
 
@@ -105,7 +106,7 @@ def simulate(traci, binary, net, route, tls, rules=None):
     Raises: ValueError if fewer than 2 green phases exist; TSLError if rule evaluation fails.
     """
     traci.start([binary, '-n', net, '-r', route, '--no-step-log', 'true',
-                 '--no-warnings', 'true', '--seed', '42', '--start', 'true',
+                 '--no-warnings', 'true', '--seed', SIM_SEED, '--start', 'true',
                  '--quit-on-end', 'true'])
     try:
         logic = traci.trafficlight.getAllProgramLogics(tls)[0]

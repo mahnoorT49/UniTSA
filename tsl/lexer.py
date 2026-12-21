@@ -20,6 +20,7 @@ MASTER = re.compile('|'.join(f'(?P<{kind}>{pattern})' for kind, pattern in TOKEN
 
 @dataclass
 class Token:
+    """Single lexical token with its kind, raw text, and 1-based source line."""
     kind: str
     text: str
     line: int

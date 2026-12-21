@@ -1,11 +1,11 @@
 '''
 @Author: WANG Maonan
 @Date: 2023-02-15 14:33:49
-@Description: 测试使用的路网
+@Description: Road networks used for testing
 @LastEditTime: 2024-03-24 18:52:35
 '''
 TEST_SUMO_CONFIG = dict(
-    # 四路口, 车道数 (3,3,4,4)
+    # Four-way intersection, lane counts (3, 3, 4, 4)
     test_four_34=dict(
         tls_id = 'J1',
         sumocfg = 'test_four_34.sumocfg',
@@ -18,7 +18,7 @@ TEST_SUMO_CONFIG = dict(
             'NS-SN':['-E3 E2', '-E2 E3']
         }
     ),
-    # 三路口, 车道数 (3,4,4)
+    # Three-way intersection, lane counts (3, 4, 4)
     test_three_34=dict(
         tls_id = 'J1',
         sumocfg = 'test_three_34.sumocfg',

@@ -24,6 +24,9 @@ MODEL = os.path.join(ROOT, 'save_models', 'last_rl_model.zip')
 # TSHub next_or_not: 1 keeps the phase, 0 changes it
 KEEP, CHANGE = 1, 0
 YELLOW = 3
+EPISODE_SECONDS = 3600
+OBS_SHAPE = (5, 12, 7)
+DEFAULT_CLIP_RANGE = 0.2
 MODES = (('fixed', 'Fixed'), ('ai', 'AI'), ('rules', 'Rules'), ('both', 'AI + rules'))
 
 
@@ -93,7 +96,7 @@ def run(mode, name, scenario, net, route, rules, model):
 
     tls = scenario['tls_id']
     tsc = TSCEnvironment(sumo_cfg=os.path.join(DATA, name, 'env', scenario['sumocfg']),
-                         num_seconds=3600, tls_ids=[tls],
+                         num_seconds=EPISODE_SECONDS, tls_ids=[tls],
                          tls_action_type='next_or_not', use_gui=False)
     env = base_wrapper(env=tsc, root_folder=DATA,
                        env_dict={name: dict(scenario, nets=[net], routes=[route])})
@@ -106,7 +109,7 @@ def run(mode, name, scenario, net, route, rules, model):
         fired = Counter()            # which rule decided, so you can see what the rules actually do
         while not done:
             def ask_model():
-                frames = np.broadcast_to(observation, (5, 12, 7)).astype(np.float32)
+                frames = np.broadcast_to(observation, OBS_SHAPE).astype(np.float32)
                 return int(model.predict(frames, deterministic=True)[0])
 
             values = None
@@ -196,7 +199,7 @@ def main(argv):
     # The saved file contains training-only functions pickled on another computer,
     # which can crash Python when loaded. Replace them: predicting never uses them.
     model = PPO.load(MODEL, device='cpu', custom_objects=dict(
-        learning_rate=0.0, lr_schedule=lambda _: 0.0, clip_range=lambda _: 0.2))
+        learning_rate=0.0, lr_schedule=lambda _: 0.0, clip_range=lambda _: DEFAULT_CLIP_RANGE))
     rows, fired = [], {'rules': Counter(), 'both': Counter()}
     for name, scenario in config['datasets']['test'].items():
         routes = scenario['routes'] if '--all' in argv else scenario['routes'][:1]

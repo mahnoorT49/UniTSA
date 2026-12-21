@@ -7,6 +7,7 @@ ACTION_NAMES = ('keep', 'change', 'defer', 'extend', 'alert')
 
 @dataclass
 class Statement:
+    """One configuration statement inside a scenario or training block."""
     keyword: str
     value: object
     line: int
@@ -14,6 +15,7 @@ class Statement:
 
 @dataclass
 class Block:
+    """Mutable build-time representation of a scenario or training block."""
     kind: str
     name: str
     parent: str = None
@@ -23,6 +25,7 @@ class Block:
 
 @dataclass
 class Dataset:
+    """Mutable build-time declaration naming a group of scenarios."""
     name: str
     scenarios: list
     line: int
@@ -30,17 +33,20 @@ class Dataset:
 
 @dataclass(frozen=True)
 class Number:
+    """Immutable numeric literal AST node."""
     value: float
 
 
 @dataclass(frozen=True)
 class Metric:
+    """Immutable traffic-metric reference AST node."""
     name: str
     line: int
 
 
 @dataclass(frozen=True)
 class Binary:
+    """Immutable binary arithmetic, comparison, or logical expression AST node."""
     op: str
     left: object
     right: object
@@ -49,6 +55,7 @@ class Binary:
 
 @dataclass(frozen=True)
 class Not:
+    """Immutable logical negation expression AST node."""
     operand: object
     line: int
 
@@ -58,6 +65,11 @@ EXPRESSIONS = (Number, Metric, Binary, Not)
 
 @dataclass(frozen=True)
 class Action:
+    """Immutable rule action node ('keep', 'change', 'defer', 'extend N', or 'alert msg').
+
+    RI: name is in ACTION_NAMES; 'extend' carries an int (not bool) argument;
+        'alert' carries a str argument; all other actions carry None.
+    """
     name: str
     argument: object = None
 

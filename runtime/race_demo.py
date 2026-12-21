@@ -1,6 +1,9 @@
 import threading
 import time
 
+DEFAULT_THREADS = 8
+DEFAULT_PER_THREAD = 500
+
 
 class UnsafeCounter:
     """Deliberately unsynchronized counter used to demonstrate a lost-update race."""
@@ -59,7 +62,7 @@ class SafeCounter:
             self.value = current + 1
 
 
-def hammer(counter, threads=8, per_thread=500):
+def hammer(counter, threads=DEFAULT_THREADS, per_thread=DEFAULT_PER_THREAD):
     """Increment counter concurrently from multiple threads and return its value.
 
     Requires: counter exposes increment() and a numeric .value attribute;
@@ -81,7 +84,7 @@ def hammer(counter, threads=8, per_thread=500):
     return counter.value
 
 
-def demo(threads=8, per_thread=500):
+def demo(threads=DEFAULT_THREADS, per_thread=DEFAULT_PER_THREAD):
     """Print a side-by-side comparison of UnsafeCounter and SafeCounter.
 
     Requires: threads is an int >= 1; per_thread is an int >= 0.

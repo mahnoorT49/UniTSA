@@ -1,11 +1,11 @@
 '''
 @Author: WANG Maonan
 @Date: 2023-02-15 14:33:49
-@Description: 训练过程中用于测试 Reward 的路网
+@Description: Road network configuration used to evaluate reward during training
 @LastEditTime: 2023-02-24 23:20:10
 '''
 EVAL_SUMO_CONFIG = dict(
-    # 四路口, 车道数 (3,3,3,3)
+    # Four-way intersection, lane counts (3, 3, 4, 4)
     test_four_34=dict(
         tls_id = 'J1',
         sumocfg = 'test_four_34.sumocfg',

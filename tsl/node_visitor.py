@@ -3,6 +3,8 @@ from .errors import TSLError
 
 
 class NodeVisitor:
+    """Generic AST visitor dispatching each node to visit_<ClassName>."""
+
     def visit(self, node):
         """Requires: node is an AST node instance.
         Effects: delegates to visit_<ClassName>(node) on self, or generic_visit(node) if absent.

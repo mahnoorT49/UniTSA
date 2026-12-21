@@ -25,6 +25,7 @@ from .gen.TSLParser import TSLParser
 from .gen.TSLVisitor import TSLVisitor
 
 ACTION_WORDS = {'keep', 'change', 'defer', 'extend', 'alert'}
+MAX_EXPLICIT_EXPECTED_NAMES = 4
 
 
 def _literal(recognizer, token_type):
@@ -75,13 +76,21 @@ def friendly_message(recognizer, symbol, msg):
                 if _literal(recognizer, t) not in (None, '}')
             ]
             return f'unknown rule {found!r} in {kind} block. Allowed: {", ".join(allowed)}'
-    if len(names) <= 4:
+    if len(names) <= MAX_EXPLICIT_EXPECTED_NAMES:
         return f"expected {' or '.join(sorted(names))} but found {found!r}"
     return f'unexpected {found!r}'
 
 
 class CollectingListener(ErrorListener):
+    """ANTLR error listener that collects syntax errors as TSLError objects."""
+
     def __init__(self):
+        """Initialize an empty list of collected syntax errors.
+
+        Requires: nothing.
+        Effects: initializes Base ErrorListener and sets self.errors = [].
+        Returns: None.
+        Raises: nothing."""
         super().__init__()
         self.errors = []
 
@@ -94,6 +103,8 @@ class CollectingListener(ErrorListener):
 
 
 class SyncStrategy(DefaultErrorStrategy):
+    """ANTLR error recovery strategy that synchronizes to ';', '}', or EOF."""
+
     def recover(self, recognizer, e):
         """Requires: recognizer is a TSLParser; e is an ANTLR RecognitionException.
         Effects: consumes tokens up to and including the next ';' or '}' (or stops at EOF).
@@ -107,7 +118,15 @@ class SyncStrategy(DefaultErrorStrategy):
 
 
 class AstBuilder(TSLVisitor):
+    """ANTLR parse-tree visitor producing the same AST nodes as the hand parser."""
+
     def __init__(self):
+        """Initialize an empty list for semantic/build errors encountered while visiting.
+
+        Requires: nothing.
+        Effects: sets self.errors = [].
+        Returns: None.
+        Raises: nothing."""
         self.errors = []
 
     def _fail(self, message, line):

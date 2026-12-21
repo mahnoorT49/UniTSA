@@ -1,8 +1,8 @@
 '''
 @Author: WANG Maonan
 @Date: 2024-03-22 20:44:48
-@Description: 基础 Wrapper, 处理 Obs, Acton, Reward
-Noted: 这里和论文有一些不同, 我们将右转的 movement 也考虑在内, 进一步增强通用性
+@Description: Base wrapper processing observations, actions, and rewards.
+Note: unlike the paper, right-turn movements are also included to improve generality.
 @LastEditTime: 2024-03-28 00:32:20
 '''
 import os
@@ -13,6 +13,17 @@ from loguru import logger
 
 from .reward_utils import RewardNormalizer
 
+OBS_STACK_SIZE = 5
+MAX_MOVEMENTS = 12
+FEATURES_PER_MOVEMENT = 7
+OBS_BOX_LOW = 0
+OBS_BOX_HIGH = 3
+NUM_ACTIONS = 2
+OCCUPANCY_PERCENT_SCALE = 100
+MAX_LANES = 5
+DEFAULT_MAX_WAITING_TIME = 60
+
+
 class base_wrapper(gym.Wrapper):
     """
     A wrapper for a traffic signal control environment using reinforcement learning.
@@ -21,27 +32,31 @@ class base_wrapper(gym.Wrapper):
         """
         Initialize the traffic signal control wrapper.
 
-        :param env: The original gym environment to wrap.
-        :param root_folder: The folder where network files are located.
-        :param env_dict: A dictionary containing configurations for different environments.
+        Requires: env is a gym.Env exposing env.tsc_env; root_folder is a path str;
+                  env_dict is a mapping of scenario IDs to configuration dicts (or None until set).
+        Effects: sets observation_space to Box(0, 3, (5, 12, 7)), action_space to Discrete(2),
+                 and initializes tracking attributes (tls_id, num_phases, num_lanes, movement_ids,
+                 reward_normalizer).
+        Returns: None.
+        Raises: nothing.
         """
         super(base_wrapper, self).__init__(env)
-        self.root_folder = root_folder # 路网所在的文件夹
-        self.env_dict = env_dict # 存储文件信息
+        self.root_folder = root_folder  # Root folder containing SUMO road networks
+        self.env_dict = env_dict  # Mapping of scenario configurations
         
         # Initialize traffic signal ID and movement IDs to None; will be set in reset
         self.tls_id = None
-        self.num_phases = None # 相位的数量
-        self.num_lanes = None # 车道的数量
-        self.movement_ids = None # 记录每个 net 的 movement 顺序, [m1, m2, ...,]
-        self.reward_normalizer = {} # 为每一个环境写一个 normalizer
+        self.num_phases = None  # Number of signal phases (unused in baseline)
+        self.num_lanes = None  # Number of non-right-turn incoming lanes
+        self.movement_ids = None  # Ordered movement IDs for the active net, [m1, m2, ...]
+        self.reward_normalizer = {}  # One RewardNormalizer per (env_id, net_file) pair
 
         self.observation_space = gym.spaces.Box(
-            low=0, 
-            high=3,
-            shape=(5,12,7)
-        ) # obs 空间
-        self.action_space = gym.spaces.Discrete(2) # 动作空间大小是 2， Keep or Change
+            low=OBS_BOX_LOW,
+            high=OBS_BOX_HIGH,
+            shape=(OBS_STACK_SIZE, MAX_MOVEMENTS, FEATURES_PER_MOVEMENT)
+        )  # Observation space: (stacked frames, movements, features)
+        self.action_space = gym.spaces.Discrete(NUM_ACTIONS)  # Action space size 2: Change (0) or Keep (1)
 
 
     def reset(self, seed=None):
@@ -84,10 +99,13 @@ class base_wrapper(gym.Wrapper):
         observations = self.env.reset()
         tls_state = observations['tls'][env_config['tls_id']]
         self.movement_ids = tls_state['movement_ids']
-        self.num_lanes = sum([_num if _id.split('--')[1] != 'r' else 0 for _id, _num in tls_state['movement_lane_numbers'].items()]) # 车道数量
+        self.num_lanes = sum([
+            _num if _id.split('--')[1] != 'r' else 0
+            for _id, _num in tls_state['movement_lane_numbers'].items()
+        ])  # Total non-right-turn lane count
         processed_obs = self._process_obs(tls_state)
         
-        return np.array([processed_obs]*5, dtype=np.float32), {}
+        return np.array([processed_obs] * OBS_STACK_SIZE, dtype=np.float32), {}
 
 
     def step(self, action):
@@ -104,33 +122,33 @@ class base_wrapper(gym.Wrapper):
         """
         # Execute the action until it can be performed
         can_perform_action = False
-        total_obs = [] # max length=5
-        total_rewards = [] # 将每个时刻的奖励求平均值
-        self.info_avg_waiting_time = [] # 直接记录所有车辆的等待时间, 通过 info 传出去, 用于比较结果
+        total_obs = []  # Rolling buffer with max length OBS_STACK_SIZE
+        total_rewards = []  # Per-tick rewards averaged at the end of the decision interval
+        self.info_avg_waiting_time = []  # Mean waiting time of all vehicles, returned via infos
 
         while not can_perform_action:
-            final_action = {self.tls_id: action} # 构建单路口 action 的动作
-            _observations, rewards, truncated, dones, infos = self.env.step(final_action) # 达到最大仿真步就结束
+            final_action = {self.tls_id: action}  # Single-intersection action dict
+            _observations, rewards, truncated, dones, infos = self.env.step(final_action)  # Ends at max simulation step
             
             tls_state = _observations['tls'][self.tls_id]
             can_perform_action = tls_state['can_perform_action']
             
             # Process the observation and accumulate the reward
             processed_obs = self._process_obs(tls_state)
-            total_rewards.append(self._process_normalized_reward(_observations['vehicle'])) # 每一个时刻的 reward
+            total_rewards.append(self._process_normalized_reward(_observations['vehicle']))  # Reward for this tick
             # total_rewards.append(self._process_reward(_observations['vehicle']))
 
-            # Ensure total_obs does not exceed length of 5
-            if len(total_obs) >= 5:
+            # Ensure total_obs does not exceed OBS_STACK_SIZE
+            if len(total_obs) >= OBS_STACK_SIZE:
                 total_obs.pop(0)  # Remove the oldest observation
             total_obs.append(processed_obs)
 
         total_obs = np.array(total_obs, dtype=np.float32)
 
-        # Normalize Reward
-        total_reward = sum(total_rewards)/len(total_rewards) # 计算每个时刻的平均奖励
-        infos['avg_waiting_time'] = np.mean(self.info_avg_waiting_time) # 在 info 里面记录一下平均等待时间, 方便后期比较
-        self.reward_normalizer[self.key].update(total_reward) # 需要为每一个 env 维护一个归一化参数
+        # Update running reward statistics (raw mean reward is returned directly)
+        total_reward = sum(total_rewards) / len(total_rewards)  # Mean reward across ticks in this step
+        infos['avg_waiting_time'] = np.mean(self.info_avg_waiting_time)  # Record mean waiting time for evaluation
+        self.reward_normalizer[self.key].update(total_reward)  # Maintain per-env normalization statistics
         return total_obs, total_reward, truncated, dones, infos
     
 
@@ -145,24 +163,24 @@ class base_wrapper(gym.Wrapper):
         Returns: list of 12 lists of 7 numbers (zero-padded for junctions with fewer than 12 movements).
         Raises: KeyError or IndexError if tls_state is missing movement entries.
         """
-        self.num_open_lanes_during_green = 0 # 计算绿灯阶段有多少 lane 可以通行
+        self.num_open_lanes_during_green = 0  # Count of open lanes during the current green phase
 
         process_obs = []
         for _movement_index, _movement_id in enumerate(self.movement_ids):
-            occupancy = tls_state['last_step_occupancy'][_movement_index]/100
+            occupancy = tls_state['last_step_occupancy'][_movement_index] / OCCUPANCY_PERCENT_SCALE
             direction_flags = self._direction_to_flags(tls_state['movement_directions'][_movement_id])
-            lane_numbers = tls_state['movement_lane_numbers'][_movement_id]/5 # 车道数 (默认不会超过 5 个车道)
+            lane_numbers = tls_state['movement_lane_numbers'][_movement_id] / MAX_LANES  # Normalized lane count (assumes <= 5 lanes)
             is_now_phase = int(tls_state['this_phase'][_movement_index])
             is_next_phase = int(tls_state['next_phase'][_movement_index])
-            # 将其添加到 obs 中
-            process_obs.append([occupancy, *direction_flags, lane_numbers, is_now_phase, is_next_phase]) # 某个 movement 对应的信息
+            # Append row describing this movement
+            process_obs.append([occupancy, *direction_flags, lane_numbers, is_now_phase, is_next_phase])
 
             if is_now_phase:
                 self.num_open_lanes_during_green += tls_state['movement_lane_numbers'][_movement_id]
             
-        # 不是四岔路, 进行不全
-        for _ in range(12 - len(process_obs)):
-            process_obs.append([0]*len(process_obs[0]))
+        # Zero-pad junctions with fewer than MAX_MOVEMENTS movements
+        for _ in range(MAX_MOVEMENTS - len(process_obs)):
+            process_obs.append([0] * FEATURES_PER_MOVEMENT)
 
         return process_obs
     
@@ -175,12 +193,12 @@ class base_wrapper(gym.Wrapper):
         Returns: negative mean waiting time as a float (0 if vehicle_state is empty).
         Raises: KeyError if a vehicle dict lacks 'waiting_time'.
         """
-        waiting_times = [veh['waiting_time'] for veh in vehicle_state.values()] # 这里需要优化所有车的等待时间, 而不是停止车辆的等待时间
+        waiting_times = [veh['waiting_time'] for veh in vehicle_state.values()]  # Optimize all vehicles, not only stopped ones
         self.info_avg_waiting_time.append(np.mean(waiting_times) if waiting_times else 0)
         
         return -np.mean(waiting_times) if waiting_times else 0
 
-    def _process_normalized_reward(self, vehicle_state, max_waiting_time=60):
+    def _process_normalized_reward(self, vehicle_state, max_waiting_time=DEFAULT_MAX_WAITING_TIME):
         """
         Calculate a clipped inverse-waiting-time reward for one simulation tick.
 
@@ -190,20 +208,20 @@ class base_wrapper(gym.Wrapper):
         Returns: 1 / clipped_mean_wait if clipped_mean_wait > 0, else 1.
         Raises: KeyError if a vehicle dict lacks 'waiting_time'.
         """
-        # Clip waiting times to the maximum value and filter out vehicles with zero waiting time
+        # Clip each vehicle's waiting time to max_waiting_time (all vehicles are included)
         waiting_times = [min(veh['waiting_time'], max_waiting_time) for veh in vehicle_state.values()]
         total_waiting_time = sum(waiting_times)
-        num_vehicles = len(waiting_times) # 需要优化所有车辆的等待时间, 而不是已经停止的车
+        num_vehicles = len(waiting_times)  # Optimize all vehicles, not only stopped ones
         
-        # green_phase_efficiency = self.num_open_lanes_during_green / self.num_lanes # 绿灯时可以通行的车道占比
-        green_phase_efficiency = 1 # 直接使用 Fix Norm, 不使用这个来优化了
+        # green_phase_efficiency = self.num_open_lanes_during_green / self.num_lanes  # Ratio of open green lanes
+        green_phase_efficiency = 1  # Disabled in favor of fixed scaling factor
 
         # Normalize by the number of vehicles and the efficiency of green phases
         if num_vehicles > 0 and green_phase_efficiency > 0:
             normalized_waiting_time = total_waiting_time / (num_vehicles * green_phase_efficiency)
         else:
             normalized_waiting_time = 0
-        self.info_avg_waiting_time.append(normalized_waiting_time) # 添加变换之前的 waiting time
+        self.info_avg_waiting_time.append(normalized_waiting_time)  # Record waiting time before inversion
 
         # Invert the normalized waiting time as we want to reward lower waiting times
         # and penalize higher waiting times

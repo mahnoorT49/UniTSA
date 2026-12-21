@@ -5,6 +5,12 @@ import threading
 from .telemetry import TelemetryRecord
 
 END = object()
+PHASE_TIME_MAX = 60
+AVG_WAIT_MAX = 30
+AVG_WAIT_DECIMALS = 2
+OCCUPANCY_DECIMALS = 3
+NS_GREEN_PROB = 0.5
+EMERGENCY_PROB = 0.05
 
 
 def random_metrics(rng):
@@ -17,15 +23,15 @@ def random_metrics(rng):
     Raises: nothing.
     """
     return dict(
-        phase_time=rng.randint(0, 60),
-        avg_wait=round(rng.uniform(0, 30), 2),
-        green_occupancy=round(rng.random(), 3),
-        red_occupancy=round(rng.random(), 3),
-        ns_occupancy=round(rng.random(), 3),
-        ew_occupancy=round(rng.random(), 3),
-        ns_green=rng.random() < 0.5,
-        emergency_on_green=rng.random() < 0.05,
-        emergency_on_red=rng.random() < 0.05,
+        phase_time=rng.randint(0, PHASE_TIME_MAX),
+        avg_wait=round(rng.uniform(0, AVG_WAIT_MAX), AVG_WAIT_DECIMALS),
+        green_occupancy=round(rng.random(), OCCUPANCY_DECIMALS),
+        red_occupancy=round(rng.random(), OCCUPANCY_DECIMALS),
+        ns_occupancy=round(rng.random(), OCCUPANCY_DECIMALS),
+        ew_occupancy=round(rng.random(), OCCUPANCY_DECIMALS),
+        ns_green=rng.random() < NS_GREEN_PROB,
+        emergency_on_green=rng.random() < EMERGENCY_PROB,
+        emergency_on_red=rng.random() < EMERGENCY_PROB,
     )
 
 

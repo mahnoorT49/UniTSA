@@ -1,16 +1,23 @@
 '''
 @Author: WANG Maonan
 @Date: 2023-02-15 14:33:49
-@Description: 对环境进行归一化
+@Description: Callbacks to save VecNormalize environment statistics
 @LastEditTime: 2023-02-24 23:20:10
 '''
 import os
 from stable_baselines3.common.callbacks import BaseCallback
 
 class VecNormalizeCallback(BaseCallback):
-    """保存环境标准化之后的值
-    """
+    """Callback that periodically saves normalized environment statistics."""
+
     def __init__(self, save_freq: int, save_path: str, name_prefix: str = "vec_normalize", verbose: int = 0):
+        """Configure periodic saving of VecNormalize statistics.
+
+        Requires: save_freq is a positive int; save_path is a directory path or None.
+        Effects: initializes BaseCallback and stores save settings.
+        Returns: None.
+        Raises: nothing.
+        """
         super(VecNormalizeCallback, self).__init__(verbose)
         self.save_freq = save_freq
         self.save_path = save_path
@@ -31,9 +38,16 @@ class VecNormalizeCallback(BaseCallback):
 
 
 class VecBestNormalizeCallback(BaseCallback):
-    """保存最优模型的环境值
-    """
+    """Callback that saves VecNormalize statistics for the best model checkpoint."""
+
     def __init__(self, save_freq: int, save_path: str, name_prefix: str = "vec_normalize", verbose: int = 0):
+        """Configure saving of the best model's VecNormalize statistics.
+
+        Requires: save_freq is a positive int; save_path is a directory path or None.
+        Effects: initializes BaseCallback and stores save settings.
+        Returns: None.
+        Raises: nothing.
+        """
         super(VecBestNormalizeCallback, self).__init__(verbose)
         self.save_freq = save_freq
         self.save_path = save_path

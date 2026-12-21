@@ -1,12 +1,16 @@
 '''
 @Author: WANG Maonan
 @Date: 2024-03-23 19:15:53
-@Description: 奖励归一化 & 固定范围标准化
+@Description: Running reward normalization (Welford's algorithm)
 @LastEditTime: 2024-03-24 19:03:24
 '''
 
 import math
 from collections import namedtuple
+
+MIN_SAMPLES_FOR_NORMALIZE = 2
+REP_TOLERANCE = 1e-9
+STD_EPSILON = 1e-8
 
 NormalizerStats = namedtuple('NormalizerStats', 'n mean var')
 
@@ -32,7 +36,7 @@ class RewardNormalizer:
     def _check_rep(self):
         assert isinstance(self._n, int) and self._n >= 0, 'n must be an int >= 0'
         assert self._n > 0 or (self._mean == 0 and self._mean_diff == 0), 'empty normalizer must be all zero'
-        assert self._mean_diff >= -1e-9, 'sum of squared differences cannot be negative'
+        assert self._mean_diff >= -REP_TOLERANCE, 'sum of squared differences cannot be negative'
         assert math.isfinite(self._mean), 'mean must be finite'
         return True
 
@@ -98,9 +102,9 @@ class RewardNormalizer:
         Raises: AssertionError if the representation invariant is broken.
         """
         assert self._check_rep()
-        if self._n < 2:
+        if self._n < MIN_SAMPLES_FOR_NORMALIZE:
             result = reward
         else:
-            result = (reward - self._mean) / (self.var ** 0.5 + 1e-8)
+            result = (reward - self._mean) / (self.var ** 0.5 + STD_EPSILON)
         assert self._check_rep()
         return result

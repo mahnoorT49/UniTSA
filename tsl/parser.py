@@ -6,7 +6,15 @@ from .lexer import tokenize
 
 
 class Parser:
+    """Hand-written recursive-descent parser kept as the oracle for differential tests."""
+
     def __init__(self, source: str):
+        """Tokenize source and reset cursor and nesting depth.
+
+        Requires: source is a str.
+        Effects: tokenizes source into self.tokens and sets pos=0, nesting=0.
+        Returns: None.
+        Raises: TSLError if tokenize() encounters an unexpected character."""
         self.tokens = tokenize(source)
         self.pos = 0
         self.nesting = 0

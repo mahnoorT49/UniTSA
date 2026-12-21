@@ -23,6 +23,12 @@ class Evaluator(NodeVisitor):
     Stack: evaluate() refuses a tree deeper than MAX_DEPTH, so the recursion also stays inside Python's limit."""
 
     def __init__(self, values):
+        """Bind one traffic snapshot mapping for evaluating expressions.
+
+        Requires: values is a mapping of metric names to plain Python numbers or bools.
+        Effects: stores a reference to values on self.values.
+        Returns: None.
+        Raises: nothing."""
         self.values = values
 
     def visit_Number(self, node):

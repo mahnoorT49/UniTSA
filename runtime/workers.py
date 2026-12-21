@@ -6,6 +6,8 @@ from tsl.evaluator import decide
 from .event_log import Event
 from .streams import END, FakeSumo, QueueStream
 
+DEFAULT_TIMEOUT = 120
+
 
 class IntersectionWorker(threading.Thread):
     """Daemon worker thread that evaluates TSL rules for one intersection.
@@ -127,7 +129,7 @@ def finish(threads, timeout):
             raise RuntimeError(f'{thread.name} failed: {thread.error!r}') from thread.error
 
 
-def run_workers(streams, rules, store, timeout=120, **options):
+def run_workers(streams, rules, store, timeout=DEFAULT_TIMEOUT, **options):
     """Run one IntersectionWorker per entry in streams concurrently until done.
 
     Requires: streams maps junction_id to an iterable of TelemetryRecord;
@@ -146,7 +148,7 @@ def run_workers(streams, rules, store, timeout=120, **options):
     return workers
 
 
-def run_pipeline(junction_ids, steps, rules, store, seed=0, timeout=120, **options):
+def run_pipeline(junction_ids, steps, rules, store, seed=0, timeout=DEFAULT_TIMEOUT, **options):
     """Run a single Feeder and one IntersectionWorker per junction using FakeSumo.
 
     Requires: junction_ids is a sequence of unique str; steps is an int >= 0;

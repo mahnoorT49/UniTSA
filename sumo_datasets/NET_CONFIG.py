@@ -1,24 +1,24 @@
 '''
 @Author: WANG Maonan
 @Date: 2023-02-15 14:33:49
-@Description: 本次实验中使用到的路网，包含训练和测试
+@Description: Road networks used in experiments (training and testing)
 @LastEditTime: 2024-03-24 18:50:51
 '''
 SUMO_NET_CONFIG = dict(
-    # 四路口, 车道数 (3,3,3,3)
+    # Four-way intersection, lane counts (3, 3, 3, 3)
     train_four_3=dict(
         tls_id = 'J1',
-        sumocfg = 'train_four_3.sumocfg', # 对应的配置文件
+        sumocfg = 'train_four_3.sumocfg',  # Associated SUMO config file
         nets = ['2phases.net.xml', '4phases.net.xml', '4phases_s.net.xml'],
         routes = ['0.rou.xml', '1.rou.xml', '2.rou.xml', '3.rou.xml', '4.rou.xml'],
-        start_time = 0, # route 开始时间
-        edges = ['E0', '-E2', '-E1', '-E3'], # 存储 edge 的名称
+        start_time = 0,  # Route start time (seconds)
+        edges = ['E0', '-E2', '-E1', '-E3'],  # Incoming edge IDs
         connections = {
             'WE-EW':['E0 E1', '-E1 -E0'],
             'NS-SN':['-E3 E2', '-E2 E3']
         }
     ),
-    # 四路口, 车道数 (3,4,5,5)
+    # Four-way intersection, lane counts (3, 4, 5, 5)
     train_four_345=dict(
         tls_id = 'J1',
         sumocfg = 'train_four_345.sumocfg',
@@ -31,7 +31,7 @@ SUMO_NET_CONFIG = dict(
             'NS-SN':['-E3 E2', '-E2 E3']
         }
     ),
-    # 三路口, 车道数 (3,3,3)
+    # Three-way intersection, lane counts (3, 3, 3)
     train_three_3=dict(
         tls_id = 'J1',
         sumocfg = 'train_three_3.sumocfg',
@@ -43,7 +43,7 @@ SUMO_NET_CONFIG = dict(
             'WE-EW':['E0 E1', '-E1 -E0'],
         }
     ),
-    # 四路口, 车道数 (3,3,4,4)
+    # Four-way intersection, lane counts (3, 3, 4, 4)
     test_four_34=dict(
         tls_id = 'J1',
         sumocfg = 'test_four_34.sumocfg',
@@ -56,7 +56,7 @@ SUMO_NET_CONFIG = dict(
             'NS-SN':['-E3 E2', '-E2 E3']
         }
     ),
-    # 三路口, 车道数 (3,4,4)
+    # Three-way intersection, lane counts (3, 4, 4)
     test_three_34=dict(
         tls_id = 'J1',
         sumocfg = 'test_three_34.sumocfg',
@@ -68,7 +68,7 @@ SUMO_NET_CONFIG = dict(
             'WE-EW':['E0 E1', '-E1 -E0'],
         }
     ),
-    # 四路口, 车道数 (2,2,2,2)
+    # Four-way intersection, lane counts (2, 2, 2, 2)
     cologne1=dict(
         tls_id = 'cluster_357187_359543',
         sumocfg = 'cologne1.sumocfg',
@@ -81,7 +81,7 @@ SUMO_NET_CONFIG = dict(
             'NS-SN':['23429231#1 32038051#0', '27115123#3 32324544#0']
         }
     ),
-    # 三路口, 车道数 (2,2,3)
+    # Three-way intersection, lane counts (2, 2, 3)
     ingolstadt1=dict(
         tls_id = 'cluster_274083968_cluster_1200364014_1200364088',
         sumocfg = 'ingolstadt1.sumocfg',
